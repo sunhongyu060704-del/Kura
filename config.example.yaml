@@ -1,0 +1,59 @@
+# Kura 配置
+
+# 有需要指定的图片目录（可写多个）
+# 项目自带 stickers 文件夹用来存放
+dirs:
+# - D:/图片
+# - /Users/name/Pictures
+
+# 监听地址
+host: 0.0.0.0
+
+# 监听端口
+port: 7788
+
+# 页面标题
+title: Kura
+
+# 自定义 logo
+# 留空则使用内置 logo
+# 要填 web 路径 比如 /static/logo.png 或完整的 http(s):// 地址
+# 本地磁盘路径填进来浏览器取不到 会 404
+logo:
+
+# 排序方式
+#   mtime-desc  按修改时间 最新在前
+#   mtime-asc   按修改时间 最旧在前
+#   name-asc    按文件名 正序
+#   name-desc   按文件名 倒序
+sort: mtime-desc
+
+# 图片的浏览器缓存秒数
+# 0 表示不缓存
+mediaCacheSeconds: 3600
+
+# zip一次打包最多几张
+maxZipItems: 100
+
+# 发件邮箱
+# 常见服务商
+#   QQ 邮箱   smtp.qq.com           465  ssl
+#   163 邮箱  smtp.163.com          465  ssl
+#   Gmail     smtp.gmail.com        465  ssl
+#   Outlook   smtp-mail.outlook.com 587  starttls
+smtpHost:
+smtpPort: 465
+#   ssl       连上就是加密的 一般搭配 465 端口
+#   starttls  先明文连接再升级 一般搭配 587 端口
+#   none      不加密 只建议本机中继用
+smtpEncryption: ssl
+smtpUser:
+smtpPass:
+smtpFrom:
+
+# 邮件附件上限 单位 MB
+maxEmailMB: 25
+
+# 发信密码
+# 要使用邮箱就必须填 否则发送功能会关闭
+password:

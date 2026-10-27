@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>__PAGE_TITLE__</title>
+    <link rel="icon" href="/static/logo.png">
+    <link rel="stylesheet" href="/static/fonts.css">
+    <script>
+        // 主题预加载
+        (() => {
+            try {
+                const root = document.documentElement;
+                const theme = localStorage.getItem('kura_theme_mode') || 'dark';
+                const isGlobal = localStorage.getItem('kura_color_mode') === 'global';
+                const hue = localStorage.getItem('kura_theme_hue') || '210';
+                const sat = localStorage.getItem('kura_theme_sat') || '80%';
+                const lit = localStorage.getItem('kura_theme_lit') || '55%';
+                if (theme === 'dark') {
+                    root.classList.add('dark');
+                }
+                if (isGlobal) {
+                    root.classList.add('global-color');
+                }
+                root.style.setProperty('--t-h', hue);
+                root.style.setProperty('--t-s', sat);
+                root.style.setProperty('--t-l', lit);
+            } catch (e) {
+                // 静默使用默认主题
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="/static/index.css">
+
+</head>
+
+<body>
+    <!-- 壁纸层 -->
+    <div id="wallpaper-layer"></div>
+
+    <!-- 顶部胶囊导航 -->
+    <header>
+        <div class="user-profile">
+            <div id="user-avatar" class="user-avatar" aria-hidden="true">
+                <img class="avatar-logo" src="/static/logo.png" alt="">
+            </div>
+            <div class="user-info">
+                <h1 id="user-name">
+                    加载中...
+                </h1>
+                <div style="display: flex; align-items: center; gap: 8px; margin-top: 2px;">
+                    <p id="user-stats">
+                        0 张图片
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="header-btns">
+            <!-- 语言切换 -->
+            <button class="icon-btn lang-btn" onclick="KuraI18n.cycleLang()" id="lang-btn">中</button>
+            <!-- 多选模式开关 -->
+            <button class="icon-btn" onclick="toggleSelectMode()" id="mode-btn">
+                <svg viewBox="0 0 24 24">
+                    <path d="M9 11l3 3L22 4" />
+                    <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" />
+                </svg>
+            </button>
+            <!-- 主题抽屉入口 -->
+            <button class="icon-btn" onclick="openDrawer()" id="theme-btn">
+                🎨
+            </button>
+        </div>
+    </header>
+
+    <!-- 目录筛选：只有一个目录时自动隐藏 -->
+    <nav class="folder-bar" id="folder-bar" style="display: none;">
+        <div class="folder-crumbs" id="folder-crumbs"></div>
+        <div class="folder-chips" id="folder-chips"></div>
+    </nav>
+
+    <!-- 图片瀑布流容器 -->
+    <main class="grid-container" id="grid"></main>
+
+    <!-- 多选操作栏 -->
+    <div class="action-bar" id="action-bar">
+        <span class="sel-count" id="sel-count">
+            已选 0
+        </span>
+        <button class="btn-pill secondary" onclick="selectAll()" data-i18n="action.selectAll">
+            全选
+        </button>
+        <button class="btn-pill secondary" onclick="downloadSelected('single')" data-i18n="action.download">
+            下载
+        </button>
+        <button class="btn-pill secondary" onclick="downloadSelected('zip')" data-i18n="action.zip">
+            打包
+        </button>
+        <button class="btn-pill secondary" id="email-btn" onclick="openEmailModal()" data-i18n="action.email"
+            style="display: none;">
+            发送到邮箱
+        </button>
+    </div>
+
+    <!-- 发送到邮箱 -->
+    <div class="email-overlay" id="email-overlay" onclick="closeEmailModal()">
+        <div class="email-panel" onclick="event.stopPropagation()">
+            <h3 class="email-title" data-i18n="email.title">发送到邮箱</h3>
+            <p class="email-hint" id="email-hint"></p>
+            <input type="email" class="email-input" id="email-input" placeholder="you@example.com"
+                data-i18n-ph="email.placeholder" onkeydown="if (event.key === 'Enter') submitEmail()">
+            <input type="password" class="email-input" id="email-password" placeholder="密码"
+                data-i18n-ph="email.passwordPlaceholder" autocomplete="current-password"
+                onkeydown="if (event.key === 'Enter') submitEmail()">
+            <div class="email-actions">
+                <button class="btn-pill secondary" onclick="closeEmailModal()" data-i18n="email.cancel">
+                    取消
+                </button>
+                <button class="btn-pill primary" id="email-submit" onclick="submitEmail()" data-i18n="email.send">
+                    发送
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主题抽屉 -->
+    <div class="drawer-overlay" id="drawer-overlay" onclick="closeDrawer()"></div>
+    <aside class="drawer" id="drawer">
+        <div class="drawer-header">
+            <h2 data-i18n="drawer.title">
+                主题外观
+            </h2>
+            <button class="icon-btn" onclick="closeDrawer()">
+                <svg viewBox="0 0 24 24">
+                    <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- 视觉模式 -->
+        <div class="bento-card">
+            <div class="bento-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M2 12h4l3-9 5 18 3-9h5" />
+                </svg>
+                <span data-i18n="drawer.theme">
+                    视觉模式
+                </span>
+            </div>
+            <div class="theme-grid">
+                <div class="theme-box" id="theme-light" onclick="setBaseTheme('light')">
+                    <div class="icon">
+                        ☀️
+                    </div>
+                    <div class="name" data-i18n="drawer.light">
+                        纯净白
+                    </div>
+                </div>
+                <div class="theme-box" id="theme-dark" onclick="setBaseTheme('dark')">
+                    <div class="icon">
+                        🌙
+                    </div>
+                    <div class="name" data-i18n="drawer.dark">
+                        深邃黑
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 色彩系统 -->
+        <div class="bento-card">
+            <div class="bento-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                    <path d="M2 12h20" />
+                </svg>
+                <span data-i18n="drawer.color">
+                    色彩系统
+                </span>
+            </div>
+            <div class="color-row">
+                <div class="color-dot" style="background: hsl(210, 80%, 55%);"
+                    onclick="setGlobalColor(210, '80%', '55%', true, this)"></div>
+
+                <div class="color-dot" style="background: hsl(280, 70%, 55%);"
+                    onclick="setGlobalColor(280, '70%', '55%', true, this)"></div>
+
+                <div class="color-dot" style="background: hsl(150, 70%, 55%);"
+                    onclick="setGlobalColor(150, '70%', '55%', true, this)"></div>
+
+                <div class="color-dot" style="background: hsl(350, 80%, 55%);"
+                    onclick="setGlobalColor(350, '80%', '55%', true, this)"></div>
+
+                <div class="color-dot" style="background: hsl(30, 90%, 55%);"
+                    onclick="setGlobalColor(30, '90%', '55%', true, this)"></div>
+
+                <!-- 自定义颜色 -->
+                <div class="color-picker-wrap">
+                    <div class="color-picker-inner" id="cp-inner"></div>
+                    <input type="color" id="custom-color" onchange="handleCustomColor(this.value)">
+                </div>
+            </div>
+            <div class="flex-row" style="margin-top: 20px;">
+                <span data-i18n="drawer.extract">
+                    ✨ 提取壁纸主色
+                </span>
+                <div class="switch" id="auto-color-toggle" onclick="toggleAutoColor()"></div>
+            </div>
+            <div class="flex-row">
+                <span data-i18n="drawer.global">
+                    🌌 全局色彩沉浸
+                </span>
+                <div class="switch" id="global-color-toggle" onclick="toggleGlobalColorMode()"></div>
+            </div>
+        </div>
+
+        <!-- 自定义壁纸 -->
+        <div class="bento-card">
+            <div class="bento-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 21" />
+                </svg>
+                <span data-i18n="drawer.wallpaper">
+                    沉浸壁纸
+                </span>
+            </div>
+            <input type="text" class="input-line" id="wp-url" placeholder="输入网络图片链接..."
+                data-i18n-ph="drawer.wallpaperPlaceholder" onchange="setWallpaper(this.value)">
+            <label class="btn-pill secondary"
+                style="display:block; text-align:center; margin-bottom: 10px; position:relative;">
+                <span data-i18n="drawer.chooseImage">📁 选择图片</span>
+                <input type="file" accept="image/*" onchange="handleLocalWallpaper(event)"
+                    style="position:absolute; opacity:0; inset:0; cursor:pointer;">
+            </label>
+            <button class="btn-pill secondary" style="width:100%; color:#ef4444;" onclick="clearWallpaper()"
+                data-i18n="drawer.removeWallpaper">
+                🚫 移除壁纸
+            </button>
+            <div class="flex-row" style="margin-top: 16px;">
+                <span style="font-size: 12px; color: var(--text-muted);" data-i18n="drawer.blur">
+                    模糊度
+                </span>
+                <span id="blur-val" style="font-size: 12px; font-weight: 800;">
+                    0px
+                </span>
+            </div>
+            <input type="range" min="0" max="60" value="0" id="blur-slider" oninput="updateBlur(this.value)">
+        </div>
+    </aside>
+
+    <!-- FLIP 预览模态框 -->
+    <div class="preview-modal" id="preview-modal" onclick="closePreview()">
+        <img class="preview-img" id="preview-img" alt="">
+        <div class="preview-path" id="preview-path" onclick="event.stopPropagation()"></div>
+        <div class="preview-dock" onclick="event.stopPropagation()">
+            <div class="dock-meta" id="dock-meta"></div>
+            <button class="dock-btn" onclick="copyPreviewLink()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span data-i18n="preview.copy">
+                    复制
+                </span>
+            </button>
+            <button class="dock-btn" onclick="downloadPreview()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span data-i18n="preview.save">
+                    保存
+                </span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 全局轻提示 -->
+    <div class="toast" id="toast">
+        提示信息
+    </div>
+
+    <!-- 后端注入数据 -->
+    <script type="application/json" id="__page_data__">__PAGE_DATA__</script>
+    <script src="/static/i18n.js"></script>
+    <script src="/static/index.js"></script>
+</body>
+
+</html>

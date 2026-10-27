@@ -1,0 +1,16 @@
+{
+  "name": "kura",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Kura — 本地图片收藏库",
+  "license": "GPL-3.0-only",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {}
+}
