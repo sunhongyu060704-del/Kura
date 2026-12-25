@@ -73,7 +73,7 @@
         </div>
     </header>
 
-    <!-- 目录筛选：只有一个目录时自动隐藏 -->
+    <!-- 目录筛选 只有一个目录时自动隐藏 -->
     <nav class="folder-bar" id="folder-bar" style="display: none;">
         <div class="folder-crumbs" id="folder-crumbs"></div>
         <div class="folder-chips" id="folder-chips"></div>
@@ -98,8 +98,77 @@
         </button>
         <button class="btn-pill secondary" id="email-btn" onclick="openEmailModal()" data-i18n="action.email"
             style="display: none;">
-            发送到邮箱
+            邮箱
         </button>
+        <button class="btn-pill secondary" id="push-btn" onclick="openPushModal()" data-i18n="action.push"
+            style="display: none;">
+            推送
+        </button>
+        <button class="btn-pill secondary" id="share-btn" onclick="openShareModal()" data-i18n="action.share">
+            分享
+        </button>
+    </div>
+
+    <!-- 扫码分享 -->
+    <div class="email-overlay" id="share-overlay" onclick="closeShareModal()">
+        <div class="email-panel share-panel" onclick="event.stopPropagation()">
+            <h3 class="email-title" data-i18n="share.title">
+                扫码分享
+            </h3>
+            <p class="email-hint" id="share-hint"></p>
+            <div class="share-ttl-row" id="share-ttl-row">
+                <button class="share-ttl-btn" data-ttl="10" onclick="setShareTtl(10)" data-i18n="share.ttl10m">
+                    10 分钟
+                </button>
+                <button class="share-ttl-btn active" data-ttl="60" onclick="setShareTtl(60)" data-i18n="share.ttl1h">
+                    1 小时
+                </button>
+                <button class="share-ttl-btn" data-ttl="1440" onclick="setShareTtl(1440)" data-i18n="share.ttl1d">
+                    1 天
+                </button>
+                <button class="share-ttl-btn" data-ttl="10080" onclick="setShareTtl(10080)" data-i18n="share.ttl7d">
+                    7 天
+                </button>
+            </div>
+            <div class="share-qr-box" id="share-qr"></div>
+            <p class="share-expire" id="share-expire"></p>
+            <input type="text" class="email-input share-link-input" id="share-link" readonly>
+            <div class="email-actions share-actions">
+                <button class="btn-pill secondary" onclick="downloadShareQr()" data-i18n="share.downloadQr">
+                    保存二维码
+                </button>
+                <button class="btn-pill secondary" onclick="closeShareModal()" data-i18n="share.close">
+                    关闭
+                </button>
+                <button class="btn-pill primary" id="share-copy" onclick="copyShareLink()" data-i18n="share.copy">
+                    复制链接
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 推送到 LINE / Webhook -->
+    <div class="email-overlay" id="push-overlay" onclick="closePushModal()">
+        <div class="email-panel" onclick="event.stopPropagation()">
+            <h3 class="email-title" data-i18n="push.title">
+                推送图片
+            </h3>
+            <p class="email-hint" id="push-hint"></p>
+            <div class="push-channels" id="push-channels"></div>
+            <input type="text" class="email-input" id="push-note" maxlength="200" placeholder="备注（可选）"
+                data-i18n-ph="push.notePlaceholder" onkeydown="if (event.key === 'Enter') submitPush()">
+            <input type="password" class="email-input" id="push-password" placeholder="密码"
+                data-i18n-ph="push.passwordPlaceholder" autocomplete="current-password"
+                onkeydown="if (event.key === 'Enter') submitPush()">
+            <div class="email-actions">
+                <button class="btn-pill secondary" onclick="closePushModal()" data-i18n="push.cancel">
+                    取消
+                </button>
+                <button class="btn-pill primary" id="push-submit" onclick="submitPush()" data-i18n="push.send">
+                    推送
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- 发送到邮箱 -->
@@ -257,25 +326,57 @@
         <div class="preview-path" id="preview-path" onclick="event.stopPropagation()"></div>
         <div class="preview-dock" onclick="event.stopPropagation()">
             <div class="dock-meta" id="dock-meta"></div>
-            <button class="dock-btn" onclick="copyPreviewLink()">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                </svg>
-                <span data-i18n="preview.copy">
-                    复制
-                </span>
-            </button>
-            <button class="dock-btn" onclick="downloadPreview()">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="7 10 12 15 17 10"></polyline>
-                    <line x1="12" y1="15" x2="12" y2="3"></line>
-                </svg>
-                <span data-i18n="preview.save">
-                    保存
-                </span>
-            </button>
+            <div class="dock-btns">
+                <button class="dock-btn" onclick="copyPreviewLink()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
+                    <span data-i18n="preview.copy">
+                        复制
+                    </span>
+                </button>
+                <button class="dock-btn primary" onclick="downloadPreview()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span data-i18n="preview.save">
+                        保存
+                    </span>
+                </button>
+                <button class="dock-btn" id="preview-email-btn" onclick="emailPreview()" style="display: none;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                        <polyline points="22,6 12,13 2,6"></polyline>
+                    </svg>
+                    <span data-i18n="preview.email">
+                        邮箱
+                    </span>
+                </button>
+                <button class="dock-btn" id="preview-push-btn" onclick="pushPreview()" style="display: none;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                    <span data-i18n="preview.push">
+                        推送
+                    </span>
+                </button>
+                <button class="dock-btn" onclick="sharePreview()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="18" cy="5" r="3"></circle>
+                        <circle cx="6" cy="12" r="3"></circle>
+                        <circle cx="18" cy="19" r="3"></circle>
+                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                    </svg>
+                    <span data-i18n="preview.share">
+                        分享
+                    </span>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -287,6 +388,7 @@
     <!-- 后端注入数据 -->
     <script type="application/json" id="__page_data__">__PAGE_DATA__</script>
     <script src="/static/i18n.js"></script>
+    <script src="/static/qrcode.js"></script>
     <script src="/static/index.js"></script>
 </body>
 

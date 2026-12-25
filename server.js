@@ -7,6 +7,9 @@ import { sendText } from './src/common.js'
 const server = http.createServer(async (req, res) => {
     // 自检标记
     res.setHeader('X-Kura', '1')
+    // 基础安全响应头
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN')
 
     let urlObj
     try {
@@ -74,6 +77,10 @@ server.listen(config.port, config.host, () => {
     console.log('  Kura 已启动')
     console.log(`  地址      http://${hostShown}:${config.port}`)
     console.log(`  监听      ${config.host}:${config.port}`)
+    console.log(`  公网地址  ${config.publicUrl || '(未设置)'}`)
+    console.log(`  信任反代  ${config.trustProxy ? '开启' : '关闭'}`)
+    console.log(`  LINE推送  ${config.notify.lineEnabled ? '已启用' : '未配置'}`)
+    console.log(`  Webhook   ${config.notify.webhookEnabled ? '已启用' : '未配置'}`)
     console.log('  图片目录')
     for (const dir of config.dirs) {
         const mark = fs.existsSync(dir) ? '' : '   (不存在)'

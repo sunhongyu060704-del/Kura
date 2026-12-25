@@ -1,10 +1,18 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import crypto from 'node:crypto'
 import { config } from './config.js'
 import { resolveById } from './library.js'
 import { contentTypeFor } from './mime.js'
-import { readRequestBody, sendJson } from './common.js'
+import {
+    AUTH_FAIL_WINDOW_MS,
+    clearAuthFailures,
+    getClientIp,
+    isAuthLocked,
+    readRequestBody,
+    recordAuthFailure,
+    sameSecret,
+    sendJson
+} from './common.js'
 import { buildZip } from './zipWriter.js'
 import { sendMail } from './mailer.js'
 
@@ -13,43 +21,6 @@ const MAX_ITEMS = config.maxZipItems
 
 /** 打包上限数量 超过即打包成zip发送 */
 const DIRECT_LIMIT = 5
-
-/** 密码连续错误的上限和冷却时间 只统计失败 正确的发信不受影响 */
-const FAIL_LIMIT = 5
-const FAIL_WINDOW_MS = 10 * 60 * 1000
-const failures = new Map()
-
-/**
- * 该来源是否已被锁定
- * @param {string} ip
- * @returns {boolean}
- */
-function isLocked(ip) {
-    const now = Date.now()
-    const list = (failures.get(ip) || []).filter((time) => now - time < FAIL_WINDOW_MS)
-
-    // 无失败记录时不写入空数组 避免正常请求占满 Map
-    if (list.length === 0) {
-        failures.delete(ip)
-        return false
-    }
-
-    failures.set(ip, list)
-    return list.length >= FAIL_LIMIT
-}
-
-/**
- * 记录一次密码错误
- * @param {string} ip
- */
-function recordFailure(ip) {
-    if (failures.size > 1000) {
-        failures.clear()
-    }
-    const list = failures.get(ip) || []
-    list.push(Date.now())
-    failures.set(ip, list)
-}
 
 /**
  * base64 每 76 字符换行
@@ -150,18 +121,6 @@ function translateError(err) {
 }
 
 /**
- * 定长比较 避免时序泄漏
- * @param {string} a
- * @param {string} b
- * @returns {boolean}
- */
-function sameSecret(a, b) {
-    const ha = crypto.createHash('sha256').update(String(a)).digest()
-    const hb = crypto.createHash('sha256').update(String(b)).digest()
-    return crypto.timingSafeEqual(ha, hb)
-}
-
-/**
  * POST /api/email
  * body: { ids: string[], to: string, password: string }
  * @param {import('node:http').IncomingMessage} req
@@ -189,20 +148,20 @@ export async function postEmail(req, res) {
     const to = String(payload.to || '').trim()
     const ids = Array.isArray(payload.ids) ? payload.ids : []
     const password = String(payload.password || '')
-    const ip = req.socket?.remoteAddress || 'unknown'
+    const ip = getClientIp(req, config.trustProxy)
 
-    if (isLocked(ip)) {
+    if (isAuthLocked(ip)) {
         sendJson(
             res,
             429,
             { ok: false, code: 'locked', message: '密码错误次数过多 请稍后再试' },
-            { 'Retry-After': String(Math.ceil(FAIL_WINDOW_MS / 1000)) }
+            { 'Retry-After': String(Math.ceil(AUTH_FAIL_WINDOW_MS / 1000)) }
         )
         return
     }
 
     if (!sameSecret(password, config.password)) {
-        recordFailure(ip)
+        recordAuthFailure(ip)
         sendJson(res, 401, { ok: false, code: 'bad_password', message: '密码错误' })
         return
     }
@@ -340,6 +299,6 @@ export async function postEmail(req, res) {
     }
 
     // 发送成功后清空该来源的错误计数
-    failures.delete(ip)
+    clearAuthFailures(ip)
     sendJson(res, 200, { ok: true })
 }

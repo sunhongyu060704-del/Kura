@@ -7,6 +7,7 @@ dirs:
 # - /Users/name/Pictures
 
 # 监听地址
+# 使用 Cloudflare Tunnel 等本机反代时 建议改成 127.0.0.1
 host: 0.0.0.0
 
 # 监听端口
@@ -54,6 +55,30 @@ smtpFrom:
 # 邮件附件上限 单位 MB
 maxEmailMB: 25
 
-# 发信密码
-# 要使用邮箱就必须填 否则发送功能会关闭
+# 操作密码
+# 启用邮箱发送或网页主动推送（LINE / Webhook）时必须填写 否则对应按钮隐藏
 password:
+
+# ============================================================
+# 公网与反向代理（如 Cloudflare Tunnel）
+# ============================================================
+# 是否信任 CF-Connecting-IP / X-Forwarded-For（仅当直连来源是本机时生效）
+trustProxy: false
+
+# 外部访问地址 用于生成二维码和推送卡片链接（留空则自动使用当前访问地址）
+# 示例: https://kura.example.xxx
+publicUrl:
+
+# 分享链接签名密钥（留空则每次启动随机生成 重启后旧链接会失效）
+shareSecret:
+
+# ============================================================
+# 主动推送（通用 Webhook / LINE Messaging API）
+# ============================================================
+# 通用 Webhook（JSON POST 可接 Discord / 自建接收端 / webhook.site）
+webhookUrl:
+webhookSecret:
+
+# LINE Messaging API
+lineChannelToken:
+lineTargetId:

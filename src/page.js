@@ -2,7 +2,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { config } from './config.js'
 import { scanLibrary, encodeId } from './library.js'
-import { escapeHtml, safeJsonForScript, sendText } from './common.js'
+import { getEnabledChannels } from './notify.js'
+import { escapeHtml, isLocalRequest, safeJsonForScript, sendText } from './common.js'
 
 const TEMPLATE = path.join(config.publicDir, 'index.html')
 
@@ -16,9 +17,8 @@ export async function servePage(req, res) {
     const files = await scanLibrary(config.roots, config.sort)
     const urls = files.map((file) => '/media/' + encodeId(file.id))
 
-    // 绝对路径只有本机能看
-    const remote = req.socket?.remoteAddress || ''
-    const isLocal = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote)
+    // 绝对路径只有真正的本机浏览器能看 反代进来的公网请求不会泄露
+    const isLocal = isLocalRequest(req)
 
     // 统计每个目录（含各级子目录）下的图片数量 供前端做目录筛选
     const folderCounts = new Map()
@@ -46,8 +46,11 @@ export async function servePage(req, res) {
         dirs: isLocal ? config.dirs : [],
         folders,
         logo: config.logo,
+        publicUrl: config.publicUrl,
         emailEnabled: config.email.enabled,
-        emailMaxBytes: config.email.maxBytes
+        emailMaxBytes: config.email.maxBytes,
+        pushEnabled: config.notify.pushEnabled,
+        pushChannels: getEnabledChannels()
     }
 
     let template
@@ -55,7 +58,7 @@ export async function servePage(req, res) {
         template = await fs.readFile(TEMPLATE, 'utf8')
     } catch (err) {
         console.error('[kura] 读取页面模板失败:', err.message)
-        sendText(res, 500, '页面模板缺失，请检查 public/index.html')
+        sendText(res, 500, '页面模板缺失 请检查 public/index.html')
         return
     }
 
@@ -63,6 +66,7 @@ export async function servePage(req, res) {
     const versions = {
         index: await assetVersion('index.js'),
         i18n: await assetVersion('i18n.js'),
+        qrcode: await assetVersion('qrcode.js'),
         css: await assetVersion('index.css'),
         fonts: await assetVersion('fonts.css')
     }
@@ -73,6 +77,7 @@ export async function servePage(req, res) {
         // 静态资源带修改时间 避免缓存旧文件
         .replace('/static/index.js', () => `/static/index.js?v=${versions.index}`)
         .replace('/static/i18n.js', () => `/static/i18n.js?v=${versions.i18n}`)
+        .replace('/static/qrcode.js', () => `/static/qrcode.js?v=${versions.qrcode}`)
         .replace('/static/index.css', () => `/static/index.css?v=${versions.css}`)
         .replace('/static/fonts.css', () => `/static/fonts.css?v=${versions.fonts}`)
 

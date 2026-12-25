@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { parseFlatYaml } from './yaml.js'
 
@@ -56,7 +57,14 @@ const DEFAULTS = {
     smtpPass: '',
     smtpFrom: '',
     maxEmailMB: 25,
-    password: ''
+    password: '',
+    trustProxy: false,
+    publicUrl: '',
+    shareSecret: '',
+    lineChannelToken: '',
+    lineTargetId: '',
+    webhookUrl: '',
+    webhookSecret: ''
 }
 
 const SORT_MODES = ['mtime-desc', 'mtime-asc', 'name-asc', 'name-desc']
@@ -108,7 +116,7 @@ function readConfigFile() {
         }
         return values
     } catch (err) {
-        console.warn(`[kura] config.yaml 读取失败，改用默认配置：${err.message}`)
+        console.warn(`[kura] config.yaml 读取失败 改用默认配置: ${err.message}`)
         return {}
     }
 }
@@ -159,6 +167,23 @@ function toNonNegativeInt(value, fallback) {
     return Number.isInteger(n) && n >= 0 ? n : fallback
 }
 
+/** 解析布尔值 */
+function toBool(value, fallback) {
+    if (typeof value === 'boolean') {
+        return value
+    }
+    if (typeof value === 'string') {
+        const lower = value.trim().toLowerCase()
+        if (lower === 'true' || lower === '1' || lower === 'yes') {
+            return true
+        }
+        if (lower === 'false' || lower === '0' || lower === 'no') {
+            return false
+        }
+    }
+    return fallback
+}
+
 const file = readConfigFile()
 const args = parseArgs(process.argv.slice(2))
 
@@ -166,12 +191,12 @@ const args = parseArgs(process.argv.slice(2))
 const KNOWN_KEYS = new Set(Object.keys(DEFAULTS))
 for (const key of Object.keys(file)) {
     if (!KNOWN_KEYS.has(key)) {
-        console.warn(`[kura] config.yaml 里的 "${key}" 不是有效配置项，已忽略`)
+        console.warn(`[kura] config.yaml 里的 "${key}" 不是有效配置项 已忽略`)
     }
 }
 
 if (file.dirs !== undefined && !Array.isArray(file.dirs)) {
-    console.warn('[kura] config.yaml 里的 dirs 应该写成列表，例如：')
+    console.warn('[kura] config.yaml 里的 dirs 应该写成列表 例如:')
     console.warn('         dirs:')
     console.warn('           - D:\\图片')
 }
@@ -181,7 +206,7 @@ const dirArg = str(args.dir)
 const envDir = str(process.env.KURA_DIR)
 
 /**
- * 把配置里的目录列表规范化：去掉空值 相对路径按项目根目录解析
+ * 把配置里的目录列表规范化 去掉空值 相对路径按项目根目录解析
  * @param {unknown} value
  * @returns {string[]}
  */
@@ -235,7 +260,7 @@ const roots = dirPaths.map((dirPath) => {
 
 const sort = str(args.sort) || str(process.env.KURA_SORT) || str(file.sort) || DEFAULTS.sort
 if (!SORT_MODES.includes(sort)) {
-    console.warn(`[kura] 未知的排序方式 "${sort}"，已改用 ${DEFAULTS.sort}。可选：${SORT_MODES.join(' / ')}`)
+    console.warn(`[kura] 未知的排序方式 "${sort}" 已改用 ${DEFAULTS.sort} 可选: ${SORT_MODES.join(' / ')}`)
 }
 
 // 发件邮箱 只填 host 和 from 就算启用
@@ -260,7 +285,7 @@ const smtpEncryption = ENCRYPTION_MODES.includes(rawEncryption)
     ? rawEncryption
     : DEFAULTS.smtpEncryption
 
-// 访问密码 启用邮箱时必须设置
+// 操作密码 启用邮箱或主动推送时必须设置
 const password = str(args.password) || str(process.env.KURA_PASSWORD) || str(file.password) || DEFAULTS.password
 const emailConfigured = Boolean(smtpHost && smtpFrom)
 
@@ -270,6 +295,62 @@ if (emailConfigured && !password) {
 
 if (emailConfigured && password && smtpEncryption === 'none') {
     console.warn('[kura] smtpEncryption 为 none 账号密码会以明文发送')
+}
+
+// 公网与反向代理配置
+const trustProxy = toBool(
+    args['trust-proxy'],
+    toBool(process.env.KURA_TRUST_PROXY, toBool(file.trustProxy, DEFAULTS.trustProxy))
+)
+
+const rawPublicUrl = (
+    str(args['public-url']) ||
+    str(process.env.KURA_PUBLIC_URL) ||
+    str(file.publicUrl) ||
+    DEFAULTS.publicUrl
+).replace(/\/+$/, '')
+
+if (rawPublicUrl && !/^https?:\/\//i.test(rawPublicUrl)) {
+    console.warn(`[kura] publicUrl "${rawPublicUrl}" 需要以 http:// 或 https:// 开头 已忽略`)
+}
+const publicUrl = /^https?:\/\//i.test(rawPublicUrl) ? rawPublicUrl : ''
+
+// 分享签名密钥 留空则启动时随机生成
+const configuredShareSecret =
+    str(args['share-secret']) ||
+    str(process.env.KURA_SHARE_SECRET) ||
+    str(file.shareSecret) ||
+    DEFAULTS.shareSecret
+const shareSecret = configuredShareSecret || crypto.randomBytes(32).toString('hex')
+
+// 主动推送配置
+const lineChannelToken =
+    str(args['line-token']) ||
+    str(process.env.KURA_LINE_TOKEN) ||
+    str(file.lineChannelToken) ||
+    DEFAULTS.lineChannelToken
+const lineTargetId =
+    str(args['line-target']) ||
+    str(process.env.KURA_LINE_TARGET) ||
+    str(file.lineTargetId) ||
+    DEFAULTS.lineTargetId
+const webhookUrl =
+    str(args['webhook-url']) ||
+    str(process.env.KURA_WEBHOOK_URL) ||
+    str(file.webhookUrl) ||
+    DEFAULTS.webhookUrl
+const webhookSecret =
+    str(args['webhook-secret']) ||
+    str(process.env.KURA_WEBHOOK_SECRET) ||
+    str(file.webhookSecret) ||
+    DEFAULTS.webhookSecret
+
+const lineEnabled = Boolean(lineChannelToken && lineTargetId)
+const webhookEnabled = Boolean(webhookUrl)
+const hasNotifyChannel = lineEnabled || webhookEnabled
+
+if (hasNotifyChannel && !password) {
+    console.warn('[kura] password 未设置 主动推送已关闭')
 }
 
 export const config = {
@@ -311,8 +392,26 @@ export const config = {
         ) * 1024 * 1024,
         enabled: emailConfigured && Boolean(password)
     },
-    /** 发信密码 */
+    /** 操作密码 */
     password,
+    /** 是否信任本机反代转发的 IP 头 */
+    trustProxy,
+    /** 公网访问基地址 无末尾斜杠 */
+    publicUrl,
+    /** HMAC 分享签名密钥 */
+    shareSecret,
+    /** 是否使用持久化的分享密钥 */
+    shareSecretPersistent: Boolean(configuredShareSecret),
+    /** 主动推送配置 */
+    notify: {
+        lineChannelToken,
+        lineTargetId,
+        lineEnabled,
+        webhookUrl,
+        webhookSecret,
+        webhookEnabled,
+        pushEnabled: hasNotifyChannel && Boolean(password)
+    },
     /** 前端静态资源目录 */
     publicDir: path.join(ROOT, 'public'),
     /** 项目根目录 */

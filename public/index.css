@@ -360,7 +360,6 @@ html.global-color .user-info h1 {
     transform: none;
 }
 
-
 /* 单张卡片按压反馈 (!important覆盖入场动画) */
 .sticker-card:active {
     transform: scale(0.94) !important;
@@ -713,6 +712,12 @@ html:not(.dark) .preview-modal {
     display: none;
 }
 
+.dock-btns {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
 .dock-btn {
     padding: 8px 16px;
     border-radius: 100px;
@@ -726,19 +731,20 @@ html:not(.dark) .preview-modal {
     color: var(--text-main);
     border: 1px solid var(--border);
     transition: all 0.2s;
+    white-space: nowrap;
 }
 
 .dock-btn:hover {
     background: var(--surface);
 }
 
-.dock-btn:last-child {
+.dock-btn.primary {
     background: var(--accent);
     color: #ffffff;
     border: none;
 }
 
-.dock-btn:last-child:hover {
+.dock-btn.primary:hover {
     filter: brightness(1.1);
 }
 
@@ -979,7 +985,6 @@ input[type=range]::-webkit-slider-runnable-track {
     border-radius: 3px;
 }
 
-
 input[type=range]::-webkit-slider-thumb {
     -webkit-appearance: none;
     height: 18px;
@@ -1027,6 +1032,178 @@ input[type=range]::-moz-range-thumb {
     transform: translate(-50%, 0);
 }
 
+/* 空状态：目录里没有图片时显示 */
+.empty-state {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.empty-state .empty-icon {
+    width: 64px;
+    height: 64px;
+    color: var(--text-muted);
+    opacity: 0.6;
+}
+
+.empty-state .empty-icon svg {
+    width: 100%;
+    height: 100%;
+}
+
+.empty-state h2 {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.empty-state p {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-muted);
+    max-width: 420px;
+    line-height: 1.6;
+}
+
+.empty-state .empty-formats {
+    margin-top: -4px;
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0.8;
+}
+
+.empty-state code {
+    margin-top: 6px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: var(--card-bg, rgba(127, 127, 127, 0.12));
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-muted);
+    word-break: break-all;
+    pointer-events: auto;
+    user-select: all;
+}
+
+/* 空状态里的目录列表 */
+.empty-dirs {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+/* ============================================================
+ * 扫码分享弹窗
+ * ============================================================ */
+.share-panel {
+    text-align: center;
+}
+
+.share-ttl-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.share-ttl-btn {
+    padding: 6px 12px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: var(--bg-base);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.share-ttl-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+}
+
+.share-qr-box {
+    width: 220px;
+    height: 220px;
+    margin: 0 auto 10px;
+    padding: 12px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    display: grid;
+    place-items: center;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.share-qr-box svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.share-expire {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    min-height: 16px;
+}
+
+.share-link-input {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    margin-bottom: 14px;
+}
+
+.share-actions {
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+
+/* ============================================================
+ * 推送渠道选择
+ * ============================================================ */
+.push-channels {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.push-chip {
+    padding: 7px 14px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: var(--bg-base);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.push-chip.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+}
+
 /* ============================================================
  * 移动端适配
  * 保留 4 列浏览 缩小控件 抽屉底部上拉
@@ -1046,9 +1223,52 @@ input[type=range]::-moz-range-thumb {
         gap: 8px;
     }
 
-    /* 窄屏放不下 信息只在桌面显示 */
+    /* 预览底部栏 信息悬浮在上方 按钮组过宽时支持横向滚动 */
+    .preview-dock {
+        max-width: calc(100vw - 16px);
+        padding: 6px 8px;
+        gap: 0;
+    }
+
     .dock-meta {
+        display: flex;
+        position: absolute;
+        bottom: calc(100% + 10px);
+        left: 50%;
+        transform: translateX(-50%);
+        margin-right: 0;
+        padding: 5px 12px;
+        border-right: none;
+        border-radius: 100px;
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+        font-size: 11px;
+    }
+
+    .dock-btns {
+        gap: 5px;
+        max-width: 100%;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .dock-btns::-webkit-scrollbar {
         display: none;
+    }
+
+    .dock-btn {
+        padding: 7px 10px;
+        font-size: 12px;
+        gap: 4px;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .dock-btn svg {
+        width: 14px;
+        height: 14px;
     }
 
     .user-avatar {
@@ -1124,31 +1344,70 @@ input[type=range]::-moz-range-thumb {
         stroke-width: 2.5;
     }
 
+    /* 多选操作栏 第一行 已选+全选 第二行 其余按钮自适应防溢出 */
     .action-bar {
         left: 12px;
         right: 12px;
         width: auto;
         bottom: 16px;
-        padding: 12px;
-        gap: 8px;
-        transform: translate3d(0, 150%, 0);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
         justify-content: space-between;
+        row-gap: 8px;
+        column-gap: 6px;
+        padding: 10px 12px;
+        border-radius: 20px;
+        transform: translate3d(0, 150%, 0);
     }
 
     .action-bar.show {
         transform: translate3d(0, 0, 0);
     }
 
+    .action-bar::before {
+        content: '';
+        flex-basis: 100%;
+        height: 0;
+        margin: -4px 0;
+        order: 2;
+    }
+
+    .action-bar .sel-count {
+        order: 0;
+        margin: 0 auto 0 4px;
+        flex-shrink: 0;
+    }
+
     .btn-pill {
         padding: 8px 12px;
         font-size: 12px;
-        flex: 1;
         text-align: center;
     }
 
-    .sel-count {
-        margin: 0;
-        flex-shrink: 0;
+    .action-bar .btn-pill:first-of-type {
+        order: 1;
+        flex: 0 0 auto;
+        padding: 5px 12px;
+        background: hsla(var(--t-h), var(--t-s), var(--t-l), 0.14);
+        border: none;
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .action-bar .btn-pill:not(:first-of-type) {
+        order: 3;
+        flex: 1 0 auto;
+        min-width: 0;
+        padding: 8px 6px;
+        font-size: 11.5px;
+        white-space: nowrap;
+    }
+
+    .share-actions .btn-pill {
+        flex: 1;
     }
 
     /* 控制中心底部抽屉 */
@@ -1197,73 +1456,3 @@ input[type=range]::-moz-range-thumb {
         -webkit-overflow-scrolling: touch;
     }
 }
-
-/* 空状态：目录里没有图片时显示 */
-.empty-state {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 24px;
-    text-align: center;
-    pointer-events: none;
-}
-
-.empty-state .empty-icon {
-    width: 64px;
-    height: 64px;
-    color: var(--text-muted);
-    opacity: 0.6;
-}
-
-.empty-state .empty-icon svg {
-    width: 100%;
-    height: 100%;
-}
-
-.empty-state h2 {
-    font-size: 20px;
-    font-weight: 800;
-    color: var(--text-main);
-}
-
-.empty-state p {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-muted);
-    max-width: 420px;
-    line-height: 1.6;
-}
-
-.empty-state .empty-formats {
-    margin-top: -4px;
-    font-size: 12px;
-    font-weight: 500;
-    opacity: 0.8;
-}
-
-.empty-state code {
-    margin-top: 6px;
-    padding: 8px 14px;
-    border-radius: 10px;
-    background: var(--card-bg, rgba(127, 127, 127, 0.12));
-    border: 1px solid var(--border);
-    font-size: 12px;
-    color: var(--text-muted);
-    word-break: break-all;
-    pointer-events: auto;
-    user-select: all;
-}
-
-/* 空状态里的目录列表 */
-.empty-dirs {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    margin-top: 4px;
-}
-

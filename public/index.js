@@ -432,6 +432,356 @@ function updateSelCount() {
 }
 
 // ============================================================
+// 通用文本复制
+// ============================================================
+async function copyText(text) {
+    let copied = false;
+
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+        }
+    } catch {
+        copied = false;
+    }
+
+    // 非 HTTPS 或旧浏览器下退回 execCommand
+    if (!copied) {
+        const input = document.createElement('textarea');
+        input.value = text;
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        try {
+            copied = document.execCommand('copy');
+        } catch {
+            copied = false;
+        }
+        document.body.removeChild(input);
+    }
+
+    return copied;
+}
+
+// ============================================================
+// 扫码分享（HMAC 限时签名链接 + SVG 二维码）
+// ============================================================
+let shareTargets = [];
+let shareTtl = 60;
+let shareRequestToken = 0;
+
+function openShareModal(indexes) {
+    const list = Array.isArray(indexes) ? indexes : [...selectedSet];
+    if (list.length === 0) {
+        showToast(t('share.empty'));
+        return;
+    }
+
+    shareTargets = list.map((i) => idFromUrl(allUrls[i]));
+
+    const hint = document.getElementById('share-hint');
+    if (shareTargets.length === 1) {
+        hint.textContent = t('share.hintOne', { name: shareTargets[0].split('/').pop() });
+    } else {
+        hint.textContent = t('share.hintMany', { n: shareTargets.length });
+    }
+
+    document.querySelectorAll('.share-ttl-btn').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.ttl) === shareTtl);
+    });
+
+    document.getElementById('share-overlay').classList.add('active');
+    requestShareLink();
+}
+
+function sharePreview() {
+    if (currentPreviewIdx < 0) {
+        return;
+    }
+    openShareModal([currentPreviewIdx]);
+}
+
+function setShareTtl(minutes) {
+    if (shareTtl === minutes) {
+        return;
+    }
+    shareTtl = minutes;
+    document.querySelectorAll('.share-ttl-btn').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.ttl) === shareTtl);
+    });
+    requestShareLink();
+}
+
+function closeShareModal() {
+    shareRequestToken += 1;
+    document.getElementById('share-overlay').classList.remove('active');
+}
+
+function renderQrSvg(text) {
+    const box = document.getElementById('share-qr');
+    if (!box) {
+        return;
+    }
+    if (typeof window.qrcode !== 'function') {
+        box.textContent = t('share.qrMissing');
+        return;
+    }
+
+    try {
+        if (window.qrcode.stringToBytesFuncs && window.qrcode.stringToBytesFuncs['UTF-8']) {
+            window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8'];
+        }
+        const qr = window.qrcode(0, 'M');
+        qr.addData(text);
+        qr.make();
+
+        const count = qr.getModuleCount();
+        const margin = 4;
+        const size = count + margin * 2;
+        let pathData = '';
+
+        for (let r = 0; r < count; r++) {
+            for (let c = 0; c < count; c++) {
+                if (qr.isDark(r, c)) {
+                    pathData += `M${c + margin},${r + margin}h1v1h-1z`;
+                }
+            }
+        }
+
+        box.innerHTML =
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">` +
+            `<rect width="${size}" height="${size}" fill="#ffffff"/>` +
+            `<path d="${pathData}" fill="#000000"/></svg>`;
+    } catch {
+        box.textContent = t('share.qrFailed');
+    }
+}
+
+async function requestShareLink() {
+    const token = ++shareRequestToken;
+    const qrBox = document.getElementById('share-qr');
+    const linkInput = document.getElementById('share-link');
+    const expireEl = document.getElementById('share-expire');
+
+    qrBox.textContent = t('share.creating');
+    linkInput.value = '';
+    expireEl.textContent = '';
+
+    try {
+        const res = await fetch('/api/share', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids: shareTargets, ttlMinutes: shareTtl })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (token !== shareRequestToken) {
+            return;
+        }
+        if (!res.ok || !data.ok) {
+            qrBox.textContent = data.message || t('share.failed');
+            return;
+        }
+
+        linkInput.value = data.url;
+        const expireText = new Date(data.exp * 1000).toLocaleString();
+        expireEl.textContent = t('share.expireAt', { time: expireText });
+        renderQrSvg(data.url);
+    } catch {
+        if (token !== shareRequestToken) {
+            return;
+        }
+        qrBox.textContent = t('share.failed');
+    }
+}
+
+async function copyShareLink() {
+    const text = document.getElementById('share-link').value;
+    if (!text) {
+        return;
+    }
+    const copied = await copyText(text);
+    showToast(t(copied ? 'share.copied' : 'toast.copyFailed'));
+}
+
+function downloadShareQr() {
+    const svg = document.querySelector('#share-qr svg');
+    if (!svg) {
+        return;
+    }
+
+    const raw = new XMLSerializer().serializeToString(svg);
+    const svgBlob = new Blob([raw], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+
+    img.onload = () => {
+        const size = 600;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, size, size);
+            ctx.drawImage(img, 0, 0, size, size);
+            const pngUrl = canvas.toDataURL('image/png');
+            triggerDownload(pngUrl, 'kura-share-qr.png');
+        }
+        URL.revokeObjectURL(url);
+    };
+    img.onerror = () => {
+        URL.revokeObjectURL(url);
+    };
+    img.src = url;
+}
+
+// ============================================================
+// 主动推送（LINE / 通用 Webhook）
+// ============================================================
+let pushTargets = [];
+const pushChannels = Array.isArray(pageData.pushChannels) ? pageData.pushChannels : [];
+let selectedPushChannels = new Set(pushChannels);
+const CHANNEL_LABELS = { line: 'LINE', webhook: 'Webhook' };
+
+if (pageData.pushEnabled && pushChannels.length > 0) {
+    document.getElementById('push-btn').style.display = '';
+    document.getElementById('preview-push-btn').style.display = '';
+}
+
+function renderPushChannels() {
+    const box = document.getElementById('push-channels');
+    box.textContent = '';
+
+    for (const ch of pushChannels) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'push-chip' + (selectedPushChannels.has(ch) ? ' active' : '');
+        btn.textContent = CHANNEL_LABELS[ch] || ch;
+        btn.onclick = () => {
+            if (selectedPushChannels.has(ch)) {
+                selectedPushChannels.delete(ch);
+            } else {
+                selectedPushChannels.add(ch);
+            }
+            btn.classList.toggle('active', selectedPushChannels.has(ch));
+        };
+        box.appendChild(btn);
+    }
+}
+
+function openPushModal(indexes) {
+    const list = Array.isArray(indexes) ? indexes : [...selectedSet];
+    if (list.length === 0) {
+        showToast(t('push.empty'));
+        return;
+    }
+
+    pushTargets = list.map((i) => idFromUrl(allUrls[i]));
+    selectedPushChannels = new Set(pushChannels);
+    renderPushChannels();
+
+    const hint = document.getElementById('push-hint');
+    if (pushTargets.length === 1) {
+        hint.textContent = t('push.hintOne', { name: pushTargets[0].split('/').pop() });
+    } else {
+        hint.textContent = t('push.hintMany', { n: pushTargets.length });
+    }
+
+    document.getElementById('push-note').value = '';
+    document.getElementById('push-overlay').classList.add('active');
+    setTimeout(() => document.getElementById('push-password').focus(), 120);
+}
+
+function pushPreview() {
+    if (currentPreviewIdx < 0) {
+        return;
+    }
+    openPushModal([currentPreviewIdx]);
+}
+
+function closePushModal() {
+    document.getElementById('push-overlay').classList.remove('active');
+}
+
+/** 服务端错误码对应的文案 */
+const PUSH_ERRORS = {
+    not_configured: 'push.errNotConfigured',
+    bad_password: 'push.errPassword',
+    locked: 'push.errLocked',
+    empty: 'push.empty',
+    no_files: 'push.errNoFiles',
+    too_many: 'push.errTooMany',
+    too_long: 'push.errTooLong',
+    no_channels: 'push.noChannels',
+    push_failed: 'push.failed'
+};
+
+async function submitPush() {
+    const button = document.getElementById('push-submit');
+    const passwordInput = document.getElementById('push-password');
+    const noteInput = document.getElementById('push-note');
+
+    // 正在推送时按钮是禁用的 回车不能绕过
+    if (button.disabled) {
+        return;
+    }
+
+    const channels = [...selectedPushChannels];
+    if (channels.length === 0) {
+        showToast(t('push.noChannels'));
+        return;
+    }
+
+    const password = passwordInput.value;
+    if (!password) {
+        showToast(t('push.needPassword'));
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = t('push.sending');
+
+    try {
+        const res = await fetch('/api/push', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                ids: pushTargets,
+                channels,
+                note: noteInput.value.trim(),
+                password
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (res.ok && data.ok) {
+            closePushModal();
+            passwordInput.value = '';
+            const okNames = (data.okChannels || []).map((c) => CHANNEL_LABELS[c] || c).join(' / ');
+            const failNames = (data.failedChannels || []).map((c) => CHANNEL_LABELS[c] || c).join(' / ');
+            if (failNames) {
+                showToast(t('push.partial', { ok: okNames, fail: failNames }));
+            } else {
+                showToast(t('push.sent', { channels: okNames }));
+            }
+            if (isSelectMode) {
+                toggleSelectMode();
+            }
+        } else {
+            const key = PUSH_ERRORS[data.code];
+            showToast(key ? t(key) : (data.message || t('push.failed')));
+        }
+    } catch (err) {
+        showToast(t('push.failed'));
+    } finally {
+        button.disabled = false;
+        button.textContent = t('push.send');
+    }
+}
+
+// ============================================================
 // 发送到邮箱
 // 不超过 DIRECT_LIMIT 张时逐张作为附件 超过则打包成 ZIP
 // ============================================================
@@ -442,16 +792,17 @@ const DIRECT_LIMIT = 5;
 
 if (pageData.emailEnabled) {
     document.getElementById('email-btn').style.display = '';
+    document.getElementById('preview-email-btn').style.display = '';
 }
 
-function openEmailModal() {
-    if (selectedSet.size === 0) {
+function openEmailModal(indexes) {
+    const list = Array.isArray(indexes) ? indexes : [...selectedSet];
+    if (list.length === 0) {
         showToast(t('email.empty'));
         return;
     }
 
-    const indexes = [...selectedSet];
-    emailTargets = indexes.map((i) => idFromUrl(allUrls[i]));
+    emailTargets = list.map((i) => idFromUrl(allUrls[i]));
 
     const hint = document.getElementById('email-hint');
     const submit = document.getElementById('email-submit');
@@ -466,7 +817,7 @@ function openEmailModal() {
     }
 
     const limit = pageData.emailMaxBytes || 0;
-    const raw = indexes.reduce((sum, i) => sum + ((pageData.sizes && pageData.sizes[i]) || 0), 0);
+    const raw = list.reduce((sum, i) => sum + ((pageData.sizes && pageData.sizes[i]) || 0), 0);
     // base64 编码后体积约为原始大小的 4/3
     const encoded = Math.ceil(raw * 4 / 3) + 4096;
 
@@ -485,6 +836,13 @@ function openEmailModal() {
 
     document.getElementById('email-overlay').classList.add('active');
     setTimeout(() => document.getElementById('email-input').focus(), 120);
+}
+
+function emailPreview() {
+    if (currentPreviewIdx < 0) {
+        return;
+    }
+    openEmailModal([currentPreviewIdx]);
 }
 
 function closeEmailModal() {
@@ -687,34 +1045,7 @@ function closePreview() {
 }
 
 async function copyPreviewLink() {
-    const text = previewImg.src;
-    let copied = false;
-
-    try {
-        if (navigator.clipboard && window.isSecureContext) {
-            await navigator.clipboard.writeText(text);
-            copied = true;
-        }
-    } catch {
-        copied = false;
-    }
-
-    // 非 HTTPS 或旧浏览器下退回 execCommand
-    if (!copied) {
-        const input = document.createElement('textarea');
-        input.value = text;
-        input.style.position = 'fixed';
-        input.style.opacity = '0';
-        document.body.appendChild(input);
-        input.select();
-        try {
-            copied = document.execCommand('copy');
-        } catch {
-            copied = false;
-        }
-        document.body.removeChild(input);
-    }
-
+    const copied = await copyText(previewImg.src);
     showToast(t(copied ? 'toast.linkCopied' : 'toast.copyFailed'));
 }
 
@@ -1229,6 +1560,14 @@ window.addEventListener('kura:langchange', () => {
 // ============================================================
 window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') {
+        return;
+    }
+    if (document.getElementById('push-overlay').classList.contains('active')) {
+        closePushModal();
+        return;
+    }
+    if (document.getElementById('share-overlay').classList.contains('active')) {
+        closeShareModal();
         return;
     }
     if (previewModal.classList.contains('active')) {

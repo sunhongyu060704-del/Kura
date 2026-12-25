@@ -6,6 +6,8 @@ import { serveMedia } from './media.js'
 import { getDownload } from './download.js'
 import { postZip } from './zip.js'
 import { postEmail } from './email.js'
+import { postPush } from './notify.js'
+import { postShare, serveShareMedia, serveSharePage, serveShareZip } from './share.js'
 import { sendText } from './common.js'
 import { contentTypeFor } from './mime.js'
 
@@ -16,7 +18,12 @@ const table = {
     'GET /index.html': servePage,
     'GET /api/download': getDownload,
     'POST /api/zip': postZip,
-    'POST /api/email': postEmail
+    'POST /api/email': postEmail,
+    'POST /api/push': postPush,
+    'POST /api/share': postShare,
+    'GET /s': serveSharePage,
+    'GET /api/share/media': serveShareMedia,
+    'GET /api/share/zip': serveShareZip
 }
 
 /**
